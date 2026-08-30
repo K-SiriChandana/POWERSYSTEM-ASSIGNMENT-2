@@ -3,29 +3,32 @@ clear;
 close all;
 
 %% ============================================================
-%        GENERALIZED TRANSMISSION LINE CALCULATOR
+%       GENERALIZED TRANSMISSION LINE CALCULATOR
 %
-% Topics covered:
-% 1. General R-L-C line
-% 2. GMR of conductor / 7-strand conductor
+% Topics:
+% 1. General R-L-C transmission line
+% 2. Conductor GMR
 % 3. Single-phase composite conductor
 % 4. Three-phase transposed double circuit
-% 5. Three-phase capacitance, charging current and MVAr
+% 5. Three-phase capacitance / charging current / MVAr
 % 6. Single-phase composite conductor capacitance
-% 7. Exit
+% 7. Stranded conductor - strand count and overall diameter
+% 8. Resistance at a new temperature
+% 9. DC resistance calculation
+% 10. Exit
 %
-% All distances and radii are entered in metres.
+% All distances/radii are entered in metres unless mentioned.
 %% ============================================================
 
-eps0 = 8.854e-12;          % F/m
-mu0  = 4*pi*1e-7;          % H/m
+eps0 = 8.854e-12;          % Permittivity of free space
+mu0  = 4*pi*1e-7;          % Permeability of free space
 
 
 while true
 
     fprintf('\n\n');
     fprintf('============================================================\n');
-    fprintf('       GENERALIZED TRANSMISSION LINE CALCULATOR\n');
+    fprintf('        GENERALIZED TRANSMISSION LINE CALCULATOR\n');
     fprintf('============================================================\n');
 
     fprintf('1. General R-L-C transmission-line calculator\n');
@@ -34,7 +37,10 @@ while true
     fprintf('4. Three-phase transposed double-circuit calculator\n');
     fprintf('5. Three-phase capacitance + charging current + MVAr\n');
     fprintf('6. Single-phase composite conductor capacitance\n');
-    fprintf('7. Exit\n');
+    fprintf('7. Stranded conductor - strand count & overall diameter\n');
+    fprintf('8. Resistance at a new temperature\n');
+    fprintf('9. DC resistance calculator\n');
+    fprintf('10. Exit\n');
 
     choice = input('\nEnter your choice: ');
 
@@ -52,8 +58,6 @@ while true
             fprintf('             GENERAL R-L-C CALCULATOR\n');
             fprintf('============================================================\n');
 
-            fprintf('\nThis option accepts arbitrary conductor arrangements.\n');
-
             fprintf('\nLine type:\n');
             fprintf('1. Single-phase line\n');
             fprintf('2. Three-phase single-circuit line\n');
@@ -66,9 +70,7 @@ while true
             end
 
 
-            %% ------------------------------------------------
-            % LINE DATA
-            %% ------------------------------------------------
+            %% LINE DATA
 
             rho = input('\nEnter conductor resistivity rho (ohm-m): ');
             length_km = input('Enter line length (km): ');
@@ -83,41 +85,26 @@ while true
             length_m = length_km*1000;
 
 
-            %% ------------------------------------------------
-            % SINGLE PHASE
-            %% ------------------------------------------------
+            %% SINGLE PHASE
 
             if lineType == 1
 
                 fprintf('\nSIDE A / FORWARD CONDUCTOR\n');
-
                 A = readConductorGroup();
 
                 fprintf('\nSIDE B / RETURN CONDUCTOR\n');
-
                 B = readConductorGroup();
 
-
-                %% GMR
 
                 GMR_A = groupGMR(A);
                 GMR_B = groupGMR(B);
 
-
-                %% GMD
-
                 GMD = groupGMD(A,B);
-
-
-                %% Inductance of each side
 
                 L_A = 2e-7*log(GMD/GMR_A);
                 L_B = 2e-7*log(GMD/GMR_B);
 
                 L_loop = L_A + L_B;
-
-
-                %% Capacitance
 
                 Rcap_A = groupCapRadius(A);
                 Rcap_B = groupCapRadius(B);
@@ -126,9 +113,6 @@ while true
 
                 C = pi*eps0/log(GMD/Req);
 
-
-                %% Resistance
-
                 areaA = groupArea(A);
                 areaB = groupArea(B);
 
@@ -136,15 +120,12 @@ while true
                 R_B = rho*length_m/areaB;
 
 
-                %% Display
-
                 fprintf('\n============================================================\n');
                 fprintf('                    RESULTS\n');
                 fprintf('============================================================\n');
 
                 fprintf('\nGMR Side A = %.10e m\n',GMR_A);
                 fprintf('GMR Side B = %.10e m\n',GMR_B);
-
                 fprintf('GMD = %.10e m\n',GMD);
 
                 fprintf('\nInductance Side A = %.8f mH/km\n',L_A*1e6);
@@ -158,9 +139,7 @@ while true
                 fprintf('Complete line resistance = %.8f ohm\n',R_A+R_B);
 
 
-            %% ------------------------------------------------
-            % THREE PHASE SINGLE CIRCUIT
-            %% ------------------------------------------------
+            %% THREE PHASE
 
             else
 
@@ -174,37 +153,20 @@ while true
                 Cgroup = readConductorGroup();
 
 
-                %% Self GMR
-
                 GMR_A = groupGMR(A);
                 GMR_B = groupGMR(B);
                 GMR_C = groupGMR(Cgroup);
-
-
-                %% Mutual GMD
 
                 D_AB = groupGMD(A,B);
                 D_BC = groupGMD(B,Cgroup);
                 D_CA = groupGMD(Cgroup,A);
 
-
-                %% Overall GMD
-
                 GMD = (D_AB*D_BC*D_CA)^(1/3);
-
-
-                %% Equivalent GMR
 
                 GMR_eq = ...
                     (GMR_A*GMR_B*GMR_C)^(1/3);
 
-
-                %% Inductance
-
                 L = 2e-7*log(GMD/GMR_eq);
-
-
-                %% Capacitance
 
                 Rcap_A = groupCapRadius(A);
                 Rcap_B = groupCapRadius(B);
@@ -216,15 +178,10 @@ while true
                 CperM = ...
                     2*pi*eps0/log(GMD/Rcap_eq);
 
-
-                %% Resistance
-
                 R_A = rho*length_m/groupArea(A);
                 R_B = rho*length_m/groupArea(B);
                 R_C = rho*length_m/groupArea(Cgroup);
 
-
-                %% Results
 
                 fprintf('\n============================================================\n');
                 fprintf('             THREE-PHASE RESULTS\n');
@@ -242,10 +199,9 @@ while true
                 fprintf('Capacitance = %.8f uF/km\n', ...
                     CperM*1000*1e6);
 
-                fprintf('\nPhase resistances:\n');
-                fprintf('RA = %.8f ohm\n',R_A);
-                fprintf('RB = %.8f ohm\n',R_B);
-                fprintf('RC = %.8f ohm\n',R_C);
+                fprintf('\nResistance Phase A = %.8f ohm\n',R_A);
+                fprintf('Resistance Phase B = %.8f ohm\n',R_B);
+                fprintf('Resistance Phase C = %.8f ohm\n',R_C);
 
             end
 
@@ -269,8 +225,6 @@ while true
             type = input('\nEnter choice: ');
 
 
-            %% SOLID
-
             if type == 1
 
                 r = input('\nEnter conductor radius (m): ');
@@ -279,8 +233,6 @@ while true
 
                 fprintf('\nGMR = %.10e m\n',GMR);
 
-
-            %% 7-STRAND
 
             elseif type == 2
 
@@ -293,8 +245,6 @@ while true
 
                 fprintf('\nGMR = %.10e m\n',GMR);
 
-
-            %% GENERAL
 
             elseif type == 3
 
@@ -324,30 +274,17 @@ while true
             fprintf('        SINGLE-PHASE COMPOSITE CONDUCTOR\n');
             fprintf('============================================================\n');
 
-            fprintf('\nEnter the actual geometry of the two sides.\n');
-            fprintf('The program calculates GMR, GMD and inductance.\n');
-
-
             fprintf('\nSIDE A\n');
             A = readConductorGroup();
-
 
             fprintf('\nSIDE B\n');
             B = readConductorGroup();
 
 
-            %% GMR
-
             GMR_A = groupGMR(A);
             GMR_B = groupGMR(B);
 
-
-            %% GMD
-
             GMD = groupGMD(A,B);
-
-
-            %% Inductance
 
             L_A = 2e-7*log(GMD/GMR_A);
             L_B = 2e-7*log(GMD/GMR_B);
@@ -365,10 +302,9 @@ while true
             fprintf('GMD = %.10e m\n',GMD);
 
             fprintf('\nInductance of Side A = %.8f mH/km\n',L_A*1e6);
-
             fprintf('Inductance of Side B = %.8f mH/km\n',L_B*1e6);
 
-            fprintf('Complete line inductance = %.8f mH/km\n', ...
+            fprintf('Complete loop inductance = %.8f mH/km\n', ...
                 L_total*1e6);
 
 
@@ -383,62 +319,33 @@ while true
             fprintf('      THREE-PHASE TRANSPOSED DOUBLE CIRCUIT\n');
             fprintf('============================================================\n');
 
-            fprintf('\nEach phase is entered as a conductor group.\n');
-            fprintf('For a normal double circuit, each phase has 2 conductors.\n');
-
-
-            %% PHASE A
-
-            fprintf('\nPHASE A (a and a'')\n');
-
+            fprintf('\nPHASE A\n');
             A = readConductorGroup();
 
-
-            %% PHASE B
-
-            fprintf('\nPHASE B (b and b'')\n');
-
+            fprintf('\nPHASE B\n');
             B = readConductorGroup();
 
-
-            %% PHASE C
-
-            fprintf('\nPHASE C (c and c'')\n');
-
+            fprintf('\nPHASE C\n');
             Cgroup = readConductorGroup();
 
-
-            %% GMR
 
             GMR_A = groupGMR(A);
             GMR_B = groupGMR(B);
             GMR_C = groupGMR(Cgroup);
 
-
-            %% GMD
-
             D_AB = groupGMD(A,B);
             D_BC = groupGMD(B,Cgroup);
             D_CA = groupGMD(Cgroup,A);
 
-
-            %% Overall
-
             GMD = ...
                 (D_AB*D_BC*D_CA)^(1/3);
-
 
             GMR_eq = ...
                 (GMR_A*GMR_B*GMR_C)^(1/3);
 
-
-            %% Inductance
-
             L = ...
                 2e-7*log(GMD/GMR_eq);
 
-
-            %% Results
 
             fprintf('\n============================================================\n');
             fprintf('                  FINAL RESULTS\n');
@@ -453,7 +360,6 @@ while true
             fprintf('D_CA = %.8f m\n',D_CA);
 
             fprintf('\nOverall GMD = %.8f m\n',GMD);
-
             fprintf('Equivalent GMR = %.10e m\n',GMR_eq);
 
             fprintf('\nInductance = %.8f mH/km\n',L*1e6);
@@ -461,8 +367,7 @@ while true
 
         %% =====================================================
         % OPTION 5
-        % THREE-PHASE CAPACITANCE
-        % CHARGING CURRENT AND MVAr
+        % THREE-PHASE CAPACITANCE / CHARGING CURRENT / MVAr
         %% =====================================================
 
         case 5
@@ -471,56 +376,65 @@ while true
             fprintf('     THREE-PHASE CAPACITANCE / CHARGING CURRENT / MVAr\n');
             fprintf('============================================================\n');
 
-            fprintf('\nThis option accepts any phase conductor arrangement.\n');
-            fprintf('For the 7-strand-bundle problem, enter each phase as\n');
-            fprintf('a 2-conductor bundle, with each conductor representing\n');
-            fprintf('one 7-strand conductor.\n');
+            fprintf('\nFor a completely transposed flat line,\n');
+            fprintf('enter the phase-to-phase spacings directly.\n');
 
 
-            %% PHASE A
+            %% Bundle information
 
-            fprintf('\nPHASE A\n');
-            A = readConductorGroup();
+            fprintf('\nConductor / bundle information:\n');
+
+            nBundle = input('Enter number of subconductors per bundle: ');
+
+            r = input('Enter physical radius of each subconductor (m): ');
+
+            if nBundle == 1
+
+                Rcap = r;
+
+            elseif nBundle == 2
+
+                d_bundle = input('Enter spacing between two subconductors (m): ');
+
+                Rcap = sqrt(r*d_bundle);
+
+            elseif nBundle == 3
+
+                d_bundle = input('Enter spacing between adjacent subconductors (m): ');
+
+                Rcap = (r*d_bundle*d_bundle)^(1/3);
+
+            elseif nBundle == 4
+
+                d_bundle = input('Enter spacing between adjacent subconductors (m): ');
+
+                % For a square 4-bundle:
+                Rcap = (r*d_bundle*d_bundle*sqrt(2)*d_bundle)^(1/4);
+
+            else
+
+                fprintf('\nFor more than 4 subconductors, enter\n');
+                fprintf('the equivalent capacitance radius directly.\n');
+
+                Rcap = input('Enter equivalent capacitance radius (m): ');
+
+            end
 
 
-            %% PHASE B
+            %% Phase spacing
 
-            fprintf('\nPHASE B\n');
-            B = readConductorGroup();
-
-
-            %% PHASE C
-
-            fprintf('\nPHASE C\n');
-            Cgroup = readConductorGroup();
+            D_AB = input('\nEnter spacing D_AB between phases A and B (m): ');
+            D_BC = input('Enter spacing D_BC between phases B and C (m): ');
+            D_CA = input('Enter spacing D_CA between phases C and A (m): ');
 
 
-            %% GMD
-
-            D_AB = groupGMD(A,B);
-            D_BC = groupGMD(B,Cgroup);
-            D_CA = groupGMD(Cgroup,A);
-
-            GMD = ...
-                (D_AB*D_BC*D_CA)^(1/3);
+            GMD = (D_AB*D_BC*D_CA)^(1/3);
 
 
-            %% CAPACITIVE SELF RADIUS
-
-            Rcap_A = groupCapRadius(A);
-            Rcap_B = groupCapRadius(B);
-            Rcap_C = groupCapRadius(Cgroup);
-
-
-            Rcap_eq = ...
-                (Rcap_A*Rcap_B*Rcap_C)^(1/3);
-
-
-            %% CAPACITANCE PER METRE
+            %% Capacitance per metre
 
             C_per_m = ...
-                2*pi*eps0/log(GMD/Rcap_eq);
-
+                2*pi*eps0/log(GMD/Rcap);
 
             C_uF_per_km = ...
                 C_per_m*1000*1e6;
@@ -530,22 +444,15 @@ while true
             fprintf('                 CAPACITANCE RESULTS\n');
             fprintf('============================================================\n');
 
-            fprintf('\nD_AB = %.8f m\n',D_AB);
-            fprintf('D_BC = %.8f m\n',D_BC);
-            fprintf('D_CA = %.8f m\n',D_CA);
+            fprintf('\nEquivalent capacitance radius = %.10e m\n',Rcap);
 
-            fprintf('\nGMD = %.8f m\n',GMD);
-
-            fprintf('Equivalent capacitance radius = %.10e m\n', ...
-                Rcap_eq);
+            fprintf('GMD = %.8f m\n',GMD);
 
             fprintf('\nCapacitance = %.8f uF/km\n', ...
                 C_uF_per_km);
 
 
-            %% -------------------------------------------------
-            % CHARGING DATA
-            %% -------------------------------------------------
+            %% Charging data
 
             length_km = input('\nEnter line length (km): ');
             f = input('Enter frequency (Hz): ');
@@ -556,32 +463,18 @@ while true
 
             C_total = C_per_m*length_m;
 
-
-            %% Capacitive reactance
-
             Xc = ...
                 1/(2*pi*f*C_total);
-
-
-            %% Phase voltage
 
             VLL = VLL_kV*1000;
 
             Vph = VLL/sqrt(3);
 
-
-            %% Charging current
-
             Ich = Vph/Xc;
-
-
-            %% Reactive power
 
             Q_MVAR = ...
                 sqrt(3)*VLL*Ich/1e6;
 
-
-            %% Results
 
             fprintf('\n============================================================\n');
             fprintf('          CHARGING CURRENT AND REACTIVE POWER\n');
@@ -601,7 +494,7 @@ while true
 
         %% =====================================================
         % OPTION 6
-        % SINGLE-PHASE COMPOSITE CAPACITANCE
+        % SINGLE-PHASE COMPOSITE CONDUCTOR CAPACITANCE
         %% =====================================================
 
         case 6
@@ -610,53 +503,27 @@ while true
             fprintf('      SINGLE-PHASE COMPOSITE CONDUCTOR CAPACITANCE\n');
             fprintf('============================================================\n');
 
-            fprintf('\nEnter the actual geometry of both composite conductors.\n');
-
-
-            %% SIDE A
-
             fprintf('\nSIDE A\n');
-
             A = readConductorGroup();
 
-
-            %% SIDE B
-
             fprintf('\nSIDE B\n');
-
             B = readConductorGroup();
 
-
-            %% Self capacitance radii
 
             DsA = groupCapRadius(A);
             DsB = groupCapRadius(B);
 
-
-            %% Mutual GMD
-
             Dm = groupGMD(A,B);
 
-
-            %% Equivalent radius
-
             Req = sqrt(DsA*DsB);
-
-
-            %% Capacitance
 
             C_per_m = ...
                 pi*eps0/log(Dm/Req);
 
+            C_per_km = C_per_m*1000;
 
-            C_per_km = ...
-                C_per_m*1000;
+            C_uF_per_km = C_per_km*1e6;
 
-            C_uF_per_km = ...
-                C_per_km*1e6;
-
-
-            %% Results
 
             fprintf('\n============================================================\n');
             fprintf('                    RESULTS\n');
@@ -672,16 +539,179 @@ while true
 
             fprintf('Capacitance per km = %.10e F/km\n',C_per_km);
 
-            fprintf('\n============================================================\n');
-            fprintf('FINAL CAPACITANCE = %.6f uF/km\n',C_uF_per_km);
-            fprintf('============================================================\n');
+            fprintf('\nFINAL CAPACITANCE = %.6f uF/km\n',C_uF_per_km);
 
 
         %% =====================================================
         % OPTION 7
+        % STRANDED CONDUCTOR:
+        % NUMBER OF STRANDS AND OVERALL DIAMETER
         %% =====================================================
 
         case 7
+
+            fprintf('\n============================================================\n');
+            fprintf('     STRANDED CONDUCTOR - STRAND COUNT & DIAMETER\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nA stranded conductor has n layers around a central wire.\n');
+
+            n = input('\nEnter number of layers n: ');
+
+            d = input('Enter diameter of each strand (mm): ');
+
+
+            while n < 1 || n ~= floor(n) || d <= 0
+
+                fprintf('\nInvalid input.\n');
+
+                n = input('Enter number of layers n: ');
+                d = input('Enter diameter of each strand (mm): ');
+
+            end
+
+
+            %% Number of strands
+
+            N = 3*n^2 - 3*n + 1;
+
+
+            %% Overall diameter
+
+            D = (2*n - 1)*d;
+
+
+            fprintf('\n============================================================\n');
+            fprintf('                    RESULTS\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nNumber of layers = %d\n',n);
+
+            fprintf('Diameter of each strand = %.6f mm\n',d);
+
+            fprintf('\nTotal number of strands = %d\n',N);
+
+            fprintf('Overall conductor diameter = %.6f mm\n',D);
+
+            fprintf('Overall conductor radius = %.6f mm\n',D/2);
+
+
+        %% =====================================================
+        % OPTION 8
+        % RESISTANCE AT NEW TEMPERATURE
+        %% =====================================================
+
+        case 8
+
+            fprintf('\n============================================================\n');
+            fprintf('             RESISTANCE AT A NEW TEMPERATURE\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nFormula:\n');
+            fprintf('R2 = R1 * (T + t2)/(T + t1)\n');
+
+
+            R1 = input('\nEnter resistance R1 at initial temperature (ohm): ');
+
+            t1 = input('Enter initial temperature t1 (deg C): ');
+
+            t2 = input('Enter final temperature t2 (deg C): ');
+
+            T = input('Enter temperature constant T (deg C): ');
+
+
+            while R1 <= 0 || T <= 0
+
+                fprintf('\nResistance and T must be positive.\n');
+
+                R1 = input('Enter resistance R1 (ohm): ');
+                T = input('Enter temperature constant T (deg C): ');
+
+            end
+
+
+            R2 = R1*(T+t2)/(T+t1);
+
+
+            fprintf('\n============================================================\n');
+            fprintf('                    RESULTS\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nInitial resistance = %.8f ohm\n',R1);
+
+            fprintf('Initial temperature = %.2f deg C\n',t1);
+
+            fprintf('Final temperature = %.2f deg C\n',t2);
+
+            fprintf('Temperature constant = %.2f deg C\n',T);
+
+            fprintf('\nResistance at %.2f deg C = %.8f ohm\n', ...
+                t2,R2);
+
+
+        %% =====================================================
+        % OPTION 9
+        % DC RESISTANCE
+        %% =====================================================
+
+        case 9
+
+            fprintf('\n============================================================\n');
+            fprintf('                 DC RESISTANCE CALCULATOR\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nFormula:\n');
+            fprintf('R = rho*l/A\n');
+
+
+            rho = input('\nEnter resistivity rho (ohm-m): ');
+
+            length_km = input('Enter conductor length (km): ');
+
+            area_mm2 = input('Enter cross-sectional area (mm^2): ');
+
+
+            while rho <= 0 || length_km <= 0 || area_mm2 <= 0
+
+                fprintf('\nAll values must be greater than zero.\n');
+
+                rho = input('Enter resistivity rho (ohm-m): ');
+
+                length_km = input('Enter conductor length (km): ');
+
+                area_mm2 = input('Enter cross-sectional area (mm^2): ');
+
+            end
+
+
+            %% Convert units
+
+            length_m = length_km*1000;
+
+            area_m2 = area_mm2*1e-6;
+
+
+            %% Resistance
+
+            R = rho*length_m/area_m2;
+
+
+            fprintf('\n============================================================\n');
+            fprintf('                    RESULTS\n');
+            fprintf('============================================================\n');
+
+            fprintf('\nLength = %.4f m\n',length_m);
+
+            fprintf('Area = %.6e m^2\n',area_m2);
+
+            fprintf('\nDC Resistance = %.8f ohm\n',R);
+
+
+        %% =====================================================
+        % OPTION 10
+        %% =====================================================
+
+        case 10
 
             fprintf('\nProgram ended.\n');
             break;
@@ -689,16 +719,17 @@ while true
 
         otherwise
 
-            fprintf('\nInvalid choice. Enter a number from 1 to 7.\n');
+            fprintf('\nInvalid choice. Enter a number from 1 to 10.\n');
 
     end
 
 end
 
 
+
 %% ============================================================
 % FUNCTION 1
-% READ A CONDUCTOR GROUP
+% READ CONDUCTOR GROUP
 %% ============================================================
 
 function G = readConductorGroup()
@@ -747,15 +778,10 @@ function G = readConductorGroup()
 end
 
 
+
 %% ============================================================
 % FUNCTION 2
-% GMR OF A CONDUCTOR GROUP
-%
-% For inductance:
-%
-% Diagonal term = 0.7788*r
-%
-% Off-diagonal term = actual distance
+% GMR OF CONDUCTOR GROUP
 %% ============================================================
 
 function GMR = groupGMR(G)
@@ -793,15 +819,10 @@ function GMR = groupGMR(G)
 end
 
 
+
 %% ============================================================
 % FUNCTION 3
 % CAPACITANCE SELF RADIUS
-%
-% For capacitance:
-%
-% Diagonal term = physical radius r
-%
-% Off-diagonal term = actual distance
 %% ============================================================
 
 function Rcap = groupCapRadius(G)
@@ -839,6 +860,7 @@ function Rcap = groupCapRadius(G)
 end
 
 
+
 %% ============================================================
 % FUNCTION 4
 % MUTUAL GMD BETWEEN TWO CONDUCTOR GROUPS
@@ -869,6 +891,7 @@ function GMD = groupGMD(A,B)
 end
 
 
+
 %% ============================================================
 % FUNCTION 5
 % TOTAL CROSS-SECTIONAL AREA
@@ -881,9 +904,10 @@ function A = groupArea(G)
 end
 
 
+
 %% ============================================================
 % FUNCTION 6
-% STANDARD 7-STRAND (6/1) GMR
+% STANDARD 7-STRAND GMR
 %% ============================================================
 
 function GMR = standard7GMR(r)
